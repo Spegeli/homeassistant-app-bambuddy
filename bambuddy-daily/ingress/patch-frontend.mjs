@@ -35,16 +35,17 @@ const fail = (message) => {
 const read = (file) => readFileSync(join(frontend, file), 'utf8');
 const write = (file, text) => writeFileSync(join(frontend, file), text);
 
-// Replace `find` with `replace`, expecting exactly `count` matches.
+// Replace `find` with `replace`, expecting exactly `count` matches, or at
+// least one when count is 'all' (for text that may legitimately repeat).
 function edit(file, find, replace, count = 1) {
   const text = read(file);
   const found = text.split(find).length - 1;
-  if (found !== count) {
-    fail(`${file}: expected ${count} x ${JSON.stringify(find)}, found ${found}`);
+  if (count === 'all' ? found === 0 : found !== count) {
+    fail(`${file}: expected ${count === 'all' ? 'at least 1' : count} x ${JSON.stringify(find)}, found ${found}`);
     return;
   }
   write(file, text.split(find).join(replace));
-  console.log(`  ${file}: ${count} x ${JSON.stringify(find)}`);
+  console.log(`  ${file}: ${found} x ${JSON.stringify(find)}`);
 }
 
 // Add `import { names } from '<relative path to src/lib/ingress>'` at the top.
@@ -110,7 +111,8 @@ addImport('src/components/PdfPreviewModal.tsx', ['BASE_PATH']);
 
 // 7. Fonts: the stylesheet is served from /assets/, so ../fonts/ is /fonts/
 //    at the root and <prefix>/fonts/ under Ingress.
-edit('src/index.css', "url('/fonts/", "url('../fonts/", 2);
+// Every font face, however many upstream adds.
+edit('src/index.css', "url('/fonts/", "url('../fonts/", 'all');
 
 // 8. Build output: index.html keeps root-absolute asset URLs (deep links,
 //    upstream #1221; the app's nginx adds the prefix under Ingress), while
