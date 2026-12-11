@@ -1,3 +1,392 @@
+## 1.4.0
+
+**Bambuddy 1.4.0**
+
+**What this is**
+
+1.4.0 is a big release: 62 new features, 12 changes, 103 fixes and three security updates. 73 community pull requests went in, and 74 people are credited for requests, reports, logs and code.
+
+Much of the work doesn't show on screen. Close to two full weeks of this cycle went into the code alone, with no new features: making the backend sturdier, fixing what that turned up, and testing it. The test suites grew with it, to about 19,100 backend and 6,900 frontend tests, up from about 15,900 and 5,500 in 1.3.2.
+
+The headline is **support for the Bambu Lab P3C** and its seven-slot AMS 3P, next to a long list of work for the H3C: K profiles per rack nozzle, nozzle offset calibration, slot colours, Unload all, remaining weight on the printer and the AMS on an AMS 3H input. **Virtual printers know who sent a file**: every user gets a personal access code for the slicer, and uploads now land in the File Manager instead of the archive. Shared and unattended farms get a **To do** list of everything the queue waits on, plate changers with a plate count, files that clear their own plate, **Loaded Filament First**, job labels for order numbers and filament limits per group. Bambuddy also gets an **MCP endpoint** for AI assistants, **Home Assistant MQTT discovery**, **network Brother QL label printing**, a **charging policy** with energy and printer wear, **AMS drying with each filament's own Bambu Studio settings**, and it prints and slices **mixed-colour files from Bambu Studio**.
+
+New tables and columns are added automatically on both SQLite and PostgreSQL. There are no breaking API changes; a few behaviours change, see **Before you update**.
+
+If you are coming from 1.3.1 or earlier, read the 1.3.2 release notes first; their upgrade callouts apply to you as well.
+
+**Before you update**
+
+- **Virtual printers in Archive mode become File Manager mode.** A virtual printer used to archive every file the slicer sent before it printed. Uploads now go to the File Manager (a shared **Virtual Printer** folder by default), and the archive gets the file when it prints. Virtual printers switch over on upgrade; existing archives stay. In **Review** mode, pending uploads now wait at the top of the File Manager page, and approving needs `library:upload` as well as `queue:create`.
+
+- **A virtual H2C of the 2026 kind (O1C2, serials starting 31B8B) gets a new serial.** Add it in the slicer again once.
+
+- **Update the slicer sidecar images.** They keep tree supports and the prime tower with Bambu Studio (#3825), slice for a High Flow nozzle (#3136), report a multi-colour print's whole filament (#3764) and close the sidecar dependency advisories (#3530).
+
+- **Update the SpoolBuddy daemon** to get the latest tag and weight after a reconnect (#3692) and a settled weight shown as stable (#3691).
+
+- **Native installs need Node.js 22.12 or later.** The installer installs Node.js 22 when it finds an older one; `update.sh` and `update_macos.sh` only warn, and the build still runs, since the release ships the built frontend. Docker and Windows are not affected.
+
+- **A job for one specific printer is refused when its file was sliced for another model (#3843).** This was only checked for "Any model" jobs. Such a job already in the queue waits with the reason until it is moved.
+
+- **With billing on, a reprint is charged at the spools it prints with (#3580)**, not at the archive's first price. The new charging policy (#3581) leaves charges as before until you change it.
+
+- **Existing installs get new default colours in the colour catalogue (#3850).** They are only added, never changed, and a default you delete does not come back.
+
+- **The interface language is now chosen per browser** in the account menu (#3623). The picker under **Settings > General** is now **SpoolBuddy display language**.
+
+- **OpenTag3D tags written as "PETG-", "PLA-C" or "TPU 9"** by SpoolBuddy's Write Tag read as the base material now; write them again to get the full material (#3754).
+
+---
+
+**How to update**
+
+**Docker**
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+**Native install - recommended path**
+
+```bash
+sudo BRANCH=main /opt/bambuddy/install/update.sh
+```
+
+**Native install - manual path**
+
+```bash
+sudo systemctl stop bambuddy
+cd /opt/bambuddy
+sudo -u bambuddy git fetch --prune --tags --force origin
+sudo -u bambuddy git checkout main
+sudo -u bambuddy git reset --hard origin/main
+sudo /opt/bambuddy/venv/bin/pip install -r requirements.lock
+cd frontend && sudo npm i
+sudo systemctl start bambuddy
+```
+
+**Windows install**
+
+Download `bambuddy-1.4.0-windows-x64-setup.exe` from this release page (or the unversioned `bambuddy-windows-x64-setup.exe` alias). Existing Windows installs upgrade in place via the in-app Install Update flow.
+
+---
+
+**New**
+
+**Printers:**
+
+- **Bambu Lab P3C support** (#3737, requested by @Arn0uDz, support package by @timdonovanuk) - model detection, camera, firmware updates, chamber temperature, door sensor, airduct mode, maintenance tasks, and the AMS 3P with its seven slots, the PrintTool rack and the seven external inputs.
+- **The H3C and P3C show a spool's remaining weight from the inventory** (#3585, requested and contributed by @bobomb in #3586) - assigning a spool sends the slot its size and remaining weight, as Bambu Studio does.
+- **Unload all AMS 3H slots at once on the H3C** (#3531, requested by @Korazu) - one button on the AMS 3H card, the same command as the touchscreen's.
+- **A name and a link for each external spool input** (#3874, requested by @ASR-Fabs, contributed by @pegoto in #3896) - name the feeder, buffer or dryer on an input, with an **Open** link to its page.
+- **BIQU Panda Breath on the printer card** (#1466, requested by @embed-3d) - over MQTT with firmware 1.0.4 or later: chamber temperature, on/off, mode and target. Not tested on a real device yet.
+- **A smart plug's temperature auto-off can wait for the bed** (#3464, requested by @EmcetPL, contributed by @Keybored02 in #3539).
+- **Drying settings per filament from Bambu Studio's profiles** (#3892, requested and contributed by @paulleonartcalvo in #3910) - a spool dries at its own filament's temperature and time per AMS type; a mixed AMS dries at the lowest temperature for the longest time.
+- **The drying popover shows the dryer's slots and takes its settings from the drying plan** (#3892, requested and contributed by @paulleonartcalvo in #3912) - each spool's temperature and last drying, a warning when the chosen temperature is too high for a spool, a spool dried without loading it, and a status view with Stop and Change while it dries.
+
+**Queue and printing:**
+
+- **A To do list of what the queue waits on** (#3615, requested and contributed by @balin77 in #3622) - plates to clear, filament to load, spools too short, staged jobs and plate changers to refill, grouped by printer, with the actions right in the list.
+- **Optionally run queued jobs whose filament is loaded first, with a maximum wait** (#3587, requested and contributed by @balin77 in #3627) - **Settings > Workflow > Queue & Dispatch > Loaded Filament First**, off by default.
+- **A file or a print job can clear its own plate** (#3576, requested and contributed by @balin77 in #3589) - such a job starts the next one without a plate confirmation.
+- **A plate changer's plates are counted per printer** (#3575, requested and contributed by @balin77 in #3588) - at 0 the queue sends the printer nothing, and **Plate Changer Empty** is notified.
+- **Queue jobs can carry a label, such as an order number** (#3847, requested by @qianmao) - shown on the card, filterable, and carried into the print log.
+- **Duplicate queued and printing jobs** (#3441, requested and contributed by @0xCyberFortress in #3440).
+- **A job with alternatives shows its plate and colours in the queue** (#3846, requested by @qianmao).
+- **Material type on queue cards** (#3742, requested by @jkalousek, contributed by @JnRDesign in #3783).
+- **The queue's preheat and heat soak show on the printer card, the queue and the Cam Wall, with Start now** (#3839, requested by @pegoto).
+- **The queue can read the AMS spools loaded during a print before the next job** (#3131, requested by @Thomansky) - off by default.
+- **Filament override from the inventory, with a stock hint** (#3590, requested and contributed by @balin77 in #3618) - queue a job for a colour still on the shelf; it waits until the spool is loaded.
+- **Print mixed-colour files from Bambu Studio** (#3901, requested and contributed by @mbillow in #3914) - P3C and H3C mixes print with Bambu Studio's mapping, and the dialogs list each plate's mixes and their recipes.
+- **Print notifications can name who sent the job** (#3584, requested and contributed by @abezukor in #3601) - `{submitted_by}`, and `{submitted_by_email}` once an admin allows it.
+- **Choose which notifications get the camera photo** (#2877, requested by @HappyPuppy21).
+- **Pushover notifications can play a chosen sound** (#1637, requested by @brianharwell, contributed by @JnRDesign in #3867).
+- **AMS Drying Complete notifications** (#3714, requested and contributed by @s0berate in #3885) - off by default; with the duration and target temperature when known. A stopped or power-interrupted cycle sends none.
+
+**Slicing:**
+
+- **Multi-colour slices use both nozzles on an H2D or X2D** (#3224, contributed by @drkostas in #3270).
+- **Slicing and printing on an H2D or X2D with two nozzle sizes, and a nozzle choice per filament** (#3814, requested by @pegoto) - with two nozzles of the same size, a plate of one filament goes to the nozzle that has it loaded.
+- **Filament settings per slot in the Slice dialog** (#3878, requested and contributed by @pegoto in #3897) - nozzle temperatures, flow ratio, retraction and max volumetric speed per slot, or the file's own.
+- **Add a filament in the Slice dialog** (#3826, requested and contributed by @mbillow in #3858) - for example a PLA support interface on a PETG print.
+- **Slice and tune Bambu Studio mixed-colour projects** (#3919, requested and contributed by @mbillow in #3924) - a preset per physical filament only, with each mix tunable for the slice.
+- **Add a finished slice to the queue from its toast** (#3880, requested and contributed by @pegoto in #3894) - and a print dialog option to remove the sliced file from the library once it prints.
+
+**Virtual printers:**
+
+- **Personal access codes show who sent a file to a virtual printer** (#1430) - each user's own code, entered in the slicer instead of the virtual printer's, makes the files and queue jobs theirs.
+- **A Connect slicer page for users without Settings access** (#3602, requested by @paulleonartcalvo) - their access code, the virtual printers they may use and the CA certificate.
+- **A script adds the virtual printer certificate to the slicers** - for Windows (it re-adds it after every slicer update) and Linux / macOS.
+- **A virtual printer can be an H3C** (#3442, requested by @mgera-git).
+
+**Inventory, SpoolBuddy and labels:**
+
+- **Print spool and project labels straight on a network Brother QL label printer** (#3612, requested and contributed by @balin77 in #3630) - QL-800, QL-810W and QL-820NWB.
+- **Brother QL die-cut labels** (#3829, requested and contributed by @texiun in #3833) - DK-11201, 29 x 90 mm.
+- **Brother QL-600 and DK-11209 labels** (#3928, requested and contributed by @MorganMLGman in #3937) - the QL-600 is USB only and needs a bridge serving it on TCP port 9100.
+- **Project labels for the bag or box of finished parts** (#3655, requested and contributed by @loidolt in #3667).
+- **Look up spools on 3D Filament Profiles, with store prices and a Reorder link** (#2981, requested by @apizz) - by barcode, id or link, with each user's own account.
+- **Choose which spool an RFID tag belongs to** (#3658, requested and contributed by @loidolt in #3672).
+- **SpoolBuddy reads OpenTag3D, OpenSpool and FilaMan tags for Quick Add** (#3657, requested and contributed by @pleasantone in #3720).
+- **A SpoolBuddy device can have the spool it holds assigned to the AMS slot it is loaded into** (#3756, requested and contributed by @pleasantone in #3772, #3773 and #3774).
+- **Add Spool starts with your last spool and lists the brand's colours and empty spools first** (#3619, requested and contributed by @balin77 in #3626).
+- **Add Spool can order the catalog colours by colour** (#3633, requested and contributed by @balin77 in #3750).
+- **Copy a spool several times at once, and the whole Quick Add row is the switch** (#3748, requested and contributed by @JnRDesign in #3757).
+- **A spool's nozzle temperature range is filled in from its slicer preset** (#3769, requested and contributed by @HSGEV in #3779).
+- **Assign Spool opens with the search box ready** (#3093, requested by @githubuser853, contributed by @JnRDesign in #3784) - with a mouse only, never on the kiosk.
+- **The inventory CSV export contains every spool field** (#3324, requested by @tgregory86, contributed by @Keybored02 in #3549).
+- **Bambu TPU 75A(2.85mm), Bambu PLA Palette and Generic TPU(2.85mm) in the spool form, and Bambu Studio's colours in the colour catalogue** (#3850, requested and contributed by @paulleonartcalvo in #3864) - 167 Bambu Lab colours added, generated from Bambu Studio's profiles.
+- **An AMS backup switch on a multi-filament print is shared out between the spools** (#3650, requested and contributed by @Eifel-Joe in #3653).
+
+**Users, billing and integrations:**
+
+- **An MCP endpoint for AI assistants** (#3818, requested and contributed by @tdabasinskas in #3821) - off by default, at `/mcp`, signed in with an API key and limited exactly as the key is.
+- **A Home Assistant notification provider can run any Home Assistant action** (#2778, from #1016 requested by @IROKILLER) - a new **Action** mode sends the Data (JSON) as the service call, for example to turn the lights off when a print finishes.
+- **Home Assistant finds the printers on its own over MQTT** (#3724, requested and contributed by @MichelFR in #3732) - **Home Assistant discovery** under MQTT Publishing, off by default, read-only.
+- **Limit which filaments a group may print with** (#3522, requested and contributed by @paulleonartcalvo in #3567).
+- **A charging policy: print charges can include energy and printer wear** (#3581, requested and contributed by @paulleonartcalvo in #3605).
+- **Every user can choose the interface language** (#3623, requested by @balin77) - see **Before you update**.
+- **API keys in a header on the camera snapshot and stream routes** (#3707, requested and contributed by @Marceltov in #3719).
+- **Saudi riyal (SAR) as a cost currency** (#3845, requested by @bucketphobia).
+
+**Projects, archives, File Manager and maintenance:**
+
+- **A project's files show what is printing, queued and failed, not only what is done** (#3745, requested and contributed by @tukutt in #3776).
+- **A version group is one card in the File Manager** (#3628, requested and contributed by @balin77 in #3643).
+- **Archive page controls above the results** (#3079, requested by @Arn0uDz, contributed by @JnRDesign in #3785).
+- **Maintenance tasks can be due after a number of prints or grams of filament** (#3086, requested by @GennPen, grams suggested by @aidan-gibson).
+
+**Changed**
+
+- **The File Manager opens quickly on a large library** (#3903, contributed by @bucketphobia in #3905) - the grid and list draw 200 files at a time: 0.3 s instead of 4.2 s for 9,560 files.
+- **The Windows installer is code-signed** - with the SignPath Foundation's certificate (free code signing provided by SignPath.io), so Windows no longer reports an unknown publisher. SmartScreen may still warn on the first signed releases. See the [code signing policy](https://bambuddy.cool/code-signing.html).
+- **Settings > Workflow is split into four sub-tabs** - Queue & Dispatch, Printing, Filament Matching, and Slicer & Pipelines.
+- **Virtual printers put uploads in the File Manager, not the archive** - see **Before you update**.
+- **A queue virtual printer shows where its jobs go, and its target can be cleared** - back to **Any available [model]**.
+- **Virtual printer cards start collapsed.**
+- **Native installs need Node.js 22.12 or later** - see **Before you update**.
+- **With billing on, a reprint is charged at the spools it prints with** (#3580, requested and contributed by @paulleonartcalvo in #3604).
+- **The "job assigned" notification is sent once the job can start on its printer** (#3522, contributed by @paulleonartcalvo in #3567).
+- **Weight syncs from the AMS keep a weight that already matches the printer** (#3585, contributed by @bobomb in #3586) - no more 965 g written back as 960 g.
+- **Groundwork for assigning a spool to the AMS slot it is loaded into** (#3756, contributed by @pleasantone in #3772 and #3773).
+- **An empty AMS 3H or AMS 3P slot shows the spool on its external input** (#3927, requested by @jfm-GH) - a spool drying in a slot without being fed in no longer reads Empty; it shows marked Ext, as in Bambu Studio.
+
+**Fixes**
+
+**Queue, printing and printers:**
+
+- H3C and P3C jobs went out without nozzle offset calibration (#3886, reported by @pegoto). They now get it, as from Bambu Studio.
+- A queued job the printer refused right after the print command was sent again (#3886, reported by @pegoto). It now fails at once with the printer's error.
+- A file sliced for another model could be printed on one specific printer, and an A1 file drove a P1S's toolhead into the corner (#3843, reported by @sstangle73).
+- An H2C refused jobs sliced for the nozzle on its fixed left hotend (#3803, reported by @mgeorgieff).
+- A printer in maintenance mode still got queue jobs pinned to it, for example from a Virtual Printer in Queue mode, and an Auto On plug even switched it on (#3922, reported by @worried-networking). Such a job now waits until maintenance ends.
+- A printer could stay offline after an MQTT drop until Bambuddy was restarted (#3946, reported by @bartweimer). The connection watchdog now rebuilds it, and failed reconnects are logged.
+- Memory kept growing on a long-running install, by 65-95 MiB a day (#3834, reported by @doncaruana). The Docker image and native installs now limit glibc's memory arenas, and Bambuddy opts out of transparent huge pages for itself.
+- A staged job switched to Schedule never started at its time (#3819, reported by @DSan86).
+- A job queued with alternatives showed only on the first model's printer cards (#3815, reported by @pegoto).
+- Queued jobs printed in the wrong colour: a Force color match tick was cleared without notice, and a tray of the sliced preset won in any colour (#3733, reported by @simonkreuchauff-oss).
+- Auto-mapping gave a slot the first tray of its type instead of the nearest colour (#3917, reported by @mbillow).
+- Enforce color held a job forever over a colour difference no eye can see (#3763, reported by @balin77).
+- A forced-colour job edited onto one or several printers looked set to a spool it would not print with, or dropped the spool picked per printer (#3711, reported by @NeighborGeek).
+- A job waiting for a spool that is too short can now be printed anyway (#3659, reported by @balin77).
+- The Queue Job Waiting notification for a short spool said `filament_short` (#3642, reported and contributed by @balin77 in #3749).
+- A queue preheat right after a cancelled one left an H3C's chamber cold (#3839, reported by @pegoto).
+- Short queued jobs overlapped on the queue Timeline; it now also zooms to 2, 6 or 12 hours (#3796, reported via the in-app form).
+- A printer whose file service hung was worn out by upload retries until it answered "421 too many connections" (#3790, reported by @superflyer11).
+- Uploads to the printer ran in FTP ASCII mode (#3853, reported by @lumduan). No known printer was affected; the upload now asks for binary mode.
+- A printer card showed Offline before its status had loaded (#3570, reported by @pike00).
+- The AMS 3P card made the Printers page scroll sideways on a phone (#3899, reported by @mbillow). Its seven slots are now staggered in two rows, as on the unit.
+- On a phone, the Printers page header wrapped the next-available time, and Pause/Stop did not line up with the controls (#3663, reported by @mohan456-wqs).
+- Cam Wall tiles and the stream overlay went black for a moment every minute (#3837, reported by @pegoto).
+- A P1S timelapse was not attached when the card could not be read at print start (#3788, reported by @sstangle73).
+- The printer's timelapse was lost when an external camera recorded a layer timelapse (#3787, reported and contributed by @JnRDesign in #3793).
+- A camera stream that would not stop was never logged. Found by CodeQL.
+
+**Slicing and previews:**
+
+- Files sliced in Bambuddy could not be opened in Bambu Studio, and sliced plates after the first lost their details (#3898, reported by @seh-len). Files already in the library and archives are read repaired too.
+- Server slicing with Bambu Studio turned tree supports into normal ones and dropped the prime tower (#3825, reported and fixed by @mbillow). Needs the updated sidecar images.
+- Re-slicing for a printer of the other nozzle class failed when the objects could not be arranged, for example a 240 mm part from an A1 for the X2D (#3945, reported by @johanlyngsoe). It is now retried with the original layout.
+- A slice for a printer with a High Flow nozzle made the printer warn that the nozzle does not match (#3136, reported by @jinjiangz and @sudo-apt-get-rekt). The Slice dialog has a **Nozzle flow** choice; needs the updated sidecar images.
+- The Slice dialog greyed out the slot an unsliced project actually prints with, and a whole job could slice as ABS (#3797, reported by @praxisV).
+- A support filament picked in the Slice dialog was replaced before the slice (#3736, reported by @FKainka).
+- Slicing a 3MF with its mesh in 3D/3dmodel.model took gigabytes of memory and lost its painted filaments (#3792, reported by @sstangle73).
+- A multi-colour slice reported only the first filament's grams (#3764, reported by @Marceltov).
+- Editing a Bambu Cloud preset broke the pipelines, AMS slots, spools and Spoolman spools that used it, because the edit saves a new copy under a new id (#3930, reported by @johanlyngsoe). They now follow the new copy, and the Slice dialog no longer applies a pipeline whose preset is gone.
+- Open in Slicer handed OrcaSlicer an STL as `.stl.3mf` (#3849, reported by @bigun27).
+- The 3D and G-code previews drew a 256 mm bed for most files (#3813, reported by @pegoto).
+- The G-code preview mishandled relative moves, arcs and trailing comments, and shared filaments 15 and 16 (#3696, #3697, #3699, reported and contributed by @user01010111 in #3706).
+- Source 3MF models showed inside out in the 3D preview (#3674, reported and contributed by @user01010111 in #3690).
+
+**AMS, inventory and Spoolman:**
+
+- Configure AMS Slot listed a filament's colours twice (#3915, reported and contributed by @paulleonartcalvo in #3916).
+- An AMS on an H3C's AMS 3H input showed its active slot on the AMS 3H, and usage could go to the wrong spool (#3906, reported by @reapola).
+- AMS 3H drying marked every spool in the unit as dried (#3891, reported by @paulleonartcalvo).
+- Load, Unload and Unload all were refused on the P3C's AMS 3P (#3737, reported by @timdonovanuk).
+- Assigning a spool to a configured H3C slot left the slot's old colour (#3767, reported by @guntars-rakitko).
+- A clear spool assigned to an empty AMS slot showed a black swatch in its hover card (#3434).
+- K profiles on an H3C are kept per rack nozzle, and the slot dialog lists the profiles of the nozzle the slot feeds (#3828, reported and contributed by @JnRDesign in #3844).
+- A spool's stored K profile could be hidden, impossible to clear and re-applied at every RFID read (#3857, reported by @pleasantone).
+- A Bambu spool's own slicer preset was lost every time it was loaded (#3514, reported by @pleasantone).
+- Assigning a spool on an offline printer said the slot was configured, and never configured it (#3771, reported by @pleasantone).
+- Assigning a spool to a printer that doesn't exist was stored (#3770, reported by @pleasantone).
+- Saving a spool wiped its nozzle temperature range (#3768, reported by @HSGEV).
+- A decimal scale weight broke the inventory list (#3799, reported by @Sawtaytoes).
+- A used-up spool without RFID showed as full on the printer card (#3738, reported by @balin77).
+- Imported filament profiles were missing from a spool's per-nozzle preset picker (#3731, reported by @theomichail).
+- Add Spool could store a subtype twice, as in "PLA Basic Basic" (#3671, reported and contributed by @brandonvincitore in #3704).
+- A spool that ran out mid-print was charged again on top of its backup (#3860, reported by @RafalHo).
+- A failed print charged half a spool to a support filament it barely used (#3939, reported by @davidc). A filament the slicer weighs at 0.00 g is now mapped and charged nothing, and the X2D no longer stops with "Failed to get AMS mapping table".
+- Filament on an AMS-HT was charged to no spool when the print was started on the printer (#3947, reported by @davidc).
+- A print whose spool was empty when it started was charged twice (#3840, reported by @ojimpo).
+- Filament use of an external-spool print on an A2L or H2S could go to an empty AMS slot (#3832, reported by @SaadShaya7).
+- A finished print after a backup spool switch charged the backup spool too little (#3322, reported by @jimparis).
+- A cancelled print after a backup spool switch was shared out differently by the two inventories (#3652, reported and contributed by @Eifel-Joe in #3654).
+- Filament usage was wrong with absolute extrusion when a print stopped or was split between spools (#3693, reported and contributed by @user01010111 in #3716).
+- OpenTag3D tags cut a material longer than 5 characters (#3754, reported by @pleasantone). See **Before you update**.
+- A cancelled or forgotten SpoolBuddy tag write wrote the next tag (#3503, reported by @pleasantone).
+- SpoolBuddy restored an old tag or weight after reconnecting (#3692, reported and contributed by @user01010111 in #3713). Needs the updated daemon.
+- SpoolBuddy never showed a settled weight as stable (#3691, reported by @user01010111). Needs the updated daemon.
+
+**Drying, smart plugs and notifications:**
+
+- Auto-drying never dried the H3C's AMS 3H (#3892). It now dries it from its two dryer slots, with the dryer's own humidity.
+- Auto-off cut the printer's power during an AMS drying cycle (#3660, reported by @worried-networking).
+- A drying cycle cut off by a power loss switched the plug off again when the printer came back (#3662, reported by @worried-networking).
+- The MQTT smart plug service could flood the log with an endless reconnect loop (#3747, reported and contributed by @MichelFR in #3766).
+- Smart plug buttons looked usable without the permission for them (#3855, reported by @paulleonartcalvo).
+- A restart sent low-filament alerts again (#3877, reported by @pegoto).
+
+**Archives, projects, billing and backup:**
+
+- The archive purge removed favourites (#3700, reported by @user01010111).
+- A project's Activity Timeline showed nothing for a file printed again (#3673, reported and contributed by @Thomansky in #3710).
+- A project card's menu was cut off at the bottom of a short card (#3739, reported by @balin77).
+- Print Activity lost historical prints when a date range grew past seven days (#3695, reported and contributed by @user01010111 in #3705).
+- Deposits could not partly repay a negative balance (#3684, reported and contributed by @user01010111 in #3688).
+- Batch edits could not clear the project, due date and notes (#3698, reported and contributed by @user01010111 in #3717).
+- A backup could damage a live SQLite database, and a backup and a restore could run into each other (#3309, reported and contributed by @Thomansky in #3372).
+- Weekly local backups never ran on an install restarted within a week (#3810, reported by @pleasantone).
+- Full restores left folders that were empty at backup time as they were (#3694, reported and contributed by @user01010111 in #3708).
+
+**Virtual printers:**
+
+- A virtual printer whose address was not up yet at startup never started (#3687, reported by @Eifel-Joe).
+- A slicer whose clock was a little behind could not connect to a virtual printer.
+- A virtual H2C reported the wrong model to the slicer. See **Before you update**.
+- The virtual printer help texts named the old modes.
+
+**Users, settings and interface:**
+
+- OIDC autologin could loop after a failed sign-in, and Firefox could not finish it (#3863, reported and contributed by @Tomat0r in #3871).
+- Entering a token on the Network settings saved it again every second (#3809).
+- User and group management permissions looked delegable to non-admins (#3729).
+- Tall dialogs could not scroll on short screens or with the phone keyboard open (#3664, reported by @gabrielalberton).
+- The interface crashed when the browser translated the page (#3647, reported by @balin77).
+- About 400 texts hardcoded in English and 193 texts missing from every language are translated, and the language check catches new ones (#3638, #3631, reported by @mohan456-wqs, Simplified Chinese contributed in #3637).
+- German: one word for each part of the printer, "Sie" throughout, and natural progress messages (#3734, contributed by @scroom in #3746, #3775, #3791, #3798 and #3807).
+
+**Development:**
+
+- Frontend tests failed now and then (#3893, reported by @pegoto).
+- Backend tests wrote into the checkout (#3884, reported by @pleasantone).
+
+**Security**
+
+- **React Router 7.18.7, and patched `minimatch`, `ws` and `cross-spawn`** - the `matchPath` ReDoS runs in the browser against the app's own routes; the rest need server rendering or are build and test tooling only.
+- **DOMPurify 3.5.1** - its fixes are in a mode Bambuddy does not use; updated so the audit is clean.
+- **Slicer sidecar images: dependency updates and no build tools in the image** (#3530, reported and fixed by @pleasantone) - multer, body-parser, path-to-regexp and qs, reachable through the sidecar API. Needs the updated sidecar images.
+
+**Merged community PRs in this release**
+
+- #3270 by @drkostas - multi-colour slices use both nozzles.
+- #3372 by @Thomansky - safe SQLite backups, one backup or restore at a time.
+- #3440 by @0xCyberFortress - duplicate queued and printing jobs.
+- #3539 by @Keybored02 - temperature auto-off can wait for the bed.
+- #3549 by @Keybored02 - the inventory CSV export contains every spool field.
+- #3567 by @paulleonartcalvo - limit which filaments a group may print with.
+- #3586 by @bobomb - remaining weight to the H3C and P3C.
+- #3588 by @balin77 - plate changer count.
+- #3589 by @balin77 - a file or job can clear its own plate.
+- #3601 by @abezukor - who sent the job, in print notifications.
+- #3604 by @paulleonartcalvo - reprints charged at their spools.
+- #3605 by @paulleonartcalvo - charging policy.
+- #3618 by @balin77 - filament override from the inventory.
+- #3622 by @balin77 - the To do list.
+- #3625 by @balin77 - interface language per user.
+- #3626 by @balin77 - Add Spool starts with the last spool.
+- #3627 by @balin77 - Loaded Filament First.
+- #3630 by @balin77 - network Brother QL label printing.
+- #3637 by @mohan456-wqs - missing texts, Simplified Chinese.
+- #3643 by @balin77 - version groups as one card.
+- #3653 by @Eifel-Joe - backup switch split on multi-filament prints.
+- #3654 by @Eifel-Joe - backup switch split of a cancelled print.
+- #3667 by @loidolt - project labels.
+- #3672 by @loidolt - choose which spool an RFID tag belongs to.
+- #3688 by @user01010111 - deposits partly repay a negative balance.
+- #3690 by @user01010111 - inside-out 3MF models in the 3D preview.
+- #3704 by @brandonvincitore - subtype stored once.
+- #3705 by @user01010111 - Print Activity keeps historical prints.
+- #3706 by @user01010111 - G-code preview moves, comments and filament switches.
+- #3708 by @user01010111 - full restores clear empty folders.
+- #3710 by @Thomansky - project timeline per print.
+- #3713 by @user01010111 - SpoolBuddy state after reconnecting.
+- #3716 by @user01010111 - usage with absolute extrusion.
+- #3717 by @user01010111 - batch edits can clear fields.
+- #3719 by @Marceltov - API keys in a header on the camera routes.
+- #3720 by @pleasantone - SpoolBuddy reads OpenTag3D, OpenSpool and FilaMan tags.
+- #3732 by @MichelFR - Home Assistant MQTT discovery.
+- #3746 by @scroom - German: common strings.
+- #3749 by @balin77 - Job Waiting names what is short.
+- #3750 by @balin77 - catalog colours ordered by colour.
+- #3757 by @JnRDesign - copy a spool several times.
+- #3766 by @MichelFR - MQTT smart plug reconnect loop.
+- #3772 by @pleasantone - one service for spool assignments.
+- #3773 by @pleasantone - spool presence in a slot.
+- #3774 by @pleasantone - SpoolBuddy pending load.
+- #3775 by @scroom - German: "Sie" for pronouns.
+- #3776 by @tukutt - project file status.
+- #3779 by @HSGEV - nozzle temperature range from the preset.
+- #3783 by @JnRDesign - material type on queue cards.
+- #3784 by @JnRDesign - Assign Spool search focus.
+- #3785 by @JnRDesign - archive page controls at the top.
+- #3791 by @scroom - German: "Sie" for imperatives.
+- #3793 by @JnRDesign - printer timelapse kept with a layer timelapse.
+- #3798 by @scroom - German: status messages.
+- #3807 by @scroom - German: bed, plate, slot and plate clearing.
+- #3821 by @tdabasinskas - MCP endpoint.
+- #3833 by @texiun - Brother DK-11201 die-cut labels.
+- #3844 by @JnRDesign - H3C K profiles per nozzle.
+- #3858 by @mbillow - add a filament in the Slice dialog.
+- #3864 by @paulleonartcalvo - filament tables and colours from Bambu Studio.
+- #3867 by @JnRDesign - Pushover sound.
+- #3871 by @Tomat0r - Firefox OIDC sign-in.
+- #3885 by @s0berate - AMS Drying Complete notifications.
+- #3894 by @pegoto - add a finished slice to the queue from its toast.
+- #3896 by @pegoto - names and links for external inputs.
+- #3897 by @pegoto - filament settings per slot.
+- #3905 by @bucketphobia - File Manager draws 200 files at a time.
+- #3910 by @paulleonartcalvo - drying settings per filament.
+- #3912 by @paulleonartcalvo - drying popover with the dryer's slots.
+- #3914 by @mbillow - mixed-colour files from Bambu Studio.
+- #3916 by @paulleonartcalvo - catalogue colours listed once.
+- #3924 by @mbillow - slice and tune mixed-colour projects.
+- #3937 by @MorganMLGman - Brother QL-600 and DK-11209 labels.
+
+**Thanks**
+
+To everyone who requested, reported, captured logs, or contributed: @0xCyberFortress, @abezukor, @aidan-gibson, @apizz, @Arn0uDz, @ASR-Fabs, @balin77, @bartweimer, @bigun27, @bobomb, @brandonvincitore, @brianharwell, @bucketphobia, @davidc, @doncaruana, @drkostas, @DSan86, @Eifel-Joe, @embed-3d, @EmcetPL, @FKainka, @gabrielalberton, @GennPen, @githubuser853, @guntars-rakitko, @HappyPuppy21, @HSGEV, @IROKILLER, @jfm-GH, @jimparis, @jinjiangz, @jkalousek, @JnRDesign, @johanlyngsoe, @Keybored02, @Korazu, @loidolt, @lumduan, @Marceltov, @mbillow, @mgeorgieff, @mgera-git, @MichelFR, @mohan456-wqs, @MorganMLGman, @NeighborGeek, @ojimpo, @paulleonartcalvo, @pegoto, @pike00, @pleasantone, @praxisV, @qianmao, @RafalHo, @reapola, @s0berate, @SaadShaya7, @Sawtaytoes, @scroom, @seh-len, @simonkreuchauff-oss, @sstangle73, @sudo-apt-get-rekt, @superflyer11, @tdabasinskas, @texiun, @tgregory86, @theomichail, @Thomansky, @timdonovanuk, @Tomat0r, @tukutt, @user01010111, @worried-networking.
+
+---
+**Sponsors**
+
+Bambuddy is sustainable thanks to people who put their money where their use is. If this release saved you time or kept your farm running, the project runs on recurring contributions - there's no paid tier, no telemetry, no upsell, just sustainable maintenance.
+
+- GitHub Sponsors (recurring, 5 tiers from $5/mo to $300/mo) - https://github.com/sponsors/maziggy
+- Ko-fi (one-time or recurring) - https://ko-fi.com/maziggy
+
 ## 1.3.2
 
 **Bambuddy 1.3.2**
