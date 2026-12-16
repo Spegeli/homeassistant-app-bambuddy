@@ -121,12 +121,16 @@ When a Virtual Printer is created and started in BamBuddy, it will bind to the f
 
 To allow your slicer (Bambu Studio / OrcaSlicer) to trust the Virtual Printer's TLS certificate, you must add BamBuddy's CA certificate to the slicer once.
 
-**1. Locate the certificate in Home Assistant**
+**1. Get the certificate**
 
-Open the **File Editor** and navigate to:
-`addon_configs` -> `[slug]_bambuddy` -> `data` -> `virtual_printer` -> `certs` -> `bbl_ca.crt`
+**Easiest:** In BamBuddy, open **Settings -> Virtual Printer -> Slicer certificate** and download the script for your system. It adds the certificate to Bambu Studio and OrcaSlicer for you:
 
-Copy the entire contents of this file (from `-----BEGIN CERTIFICATE-----` to `-----END CERTIFICATE-----`).
+- **Windows:** double-click the `.cmd` file and confirm the prompt. It adds the certificate again after every slicer update.
+- **Linux / macOS:** run the `.sh` file with `bash`, and again after a slicer update.
+
+Then continue with step 3. Users without Settings access find the certificate on the **Connect slicer** page.
+
+**Manually:** Copy the certificate from the same card, or open the **File Editor** at `addon_configs` -> `[slug]_bambuddy` -> `data` -> `virtual_printer` -> `certs` -> `bbl_ca.crt`, and add it to the slicer as described in step 2. Copy the entire certificate (from `-----BEGIN CERTIFICATE-----` to `-----END CERTIFICATE-----`).
 
 **2. Add the certificate to your slicer**
 
