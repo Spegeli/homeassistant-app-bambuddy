@@ -1,3 +1,200 @@
+## 1.4.1
+
+**Bambuddy 1.4.1**
+
+**What this is**
+
+A fix release on top of 1.4.0: 14 new features, 58 fixes and four security updates. 13 community pull requests went in, and 48 people are credited.
+
+Most of the fixes are in the queue and in the AMS. A job no longer starts before its filament is really there: after a smart-plug power-on (#4079), on a P3C before the filament is loaded (#4051), or on a printer without its SD card (#3993). A spool taken out or swapped is no longer left in its slot (#4048, #4005). Spool assignments survive an AMS that the printer stops reporting for a while (#4040). For the H3C, TPU 2.85 mm is now sliced for its TPU hotend (#3987), and setting the nozzle temperature works (#3962). On the H2C, a one-colour print uses the side that has the filament (#4074).
+
+Also new: **copies of a plate** in the Slice dialog, **per-object rotation and placement** before slicing, **one file per plate** for Slice all plates, **stock by colour** on the Inventory page, **Czech**, DYMO and 4 x 6 inch labels, a camera snapshot tool for AI assistants, and a **Print Paused** notification.
+
+New columns are added automatically on both SQLite and PostgreSQL. There are no breaking API changes; a few behaviours change, see **Before you update**.
+
+If you are coming from 1.3.2 or earlier, read the 1.4.0 release notes first; their upgrade callouts apply to you as well.
+
+**Before you update**
+
+- **Timelapses now stay on the printer after archiving (#2842).** Bambuddy used to delete the printer's copy once the archive had it. That is now a setting, and it is off by default. To keep the old behaviour, turn on **Settings > General > Archive Settings > Delete timelapses from the printer after archiving**. Do this on P1-series printers especially, their cards fill up quickly.
+
+- **A pause is no longer a Printer Error notification (#2986).** A pause from the slicer file or from the Pause button used to send **Printer Error**. It now sends the new **Print Paused** event, which is off by default. Turn it on per notification channel if you want these.
+
+- **Queue API: options you leave out now take your Settings defaults (#4086).** `POST /api/v1/queue/` used to fill them with Bambuddy's built-in defaults. A script or the OrcaSlicer plugin now gets timelapse, bed levelling and the calibrations as set under **Settings > Print Queue**. Send an option to override it.
+
+- **Default maintenance tasks can't be renamed through the API (#4052).** Changing the name or description of a built-in task now gets an error, because renaming one lost its tracking. Custom tasks can still be renamed.
+
+- **A printer without an SD card gets no queue jobs (#3993).** A job pinned to it waits with "No SD card", and "Any model" jobs go to another printer.
+
+- **Update the Bambu Studio sidecar image** so the H3C slices TPU 2.85 mm for its TPU hotend (#3987). An older image slices as before.
+
+- **Update the SpoolBuddy daemon** to get the faster tag search (#4044).
+
+---
+
+**How to update**
+
+**Docker**
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+**Native install - recommended path**
+
+```bash
+sudo BRANCH=main /opt/bambuddy/install/update.sh
+```
+
+**Native install - manual path**
+
+```bash
+sudo systemctl stop bambuddy
+cd /opt/bambuddy
+sudo -u bambuddy git fetch --prune --tags --force origin
+sudo -u bambuddy git checkout main
+sudo -u bambuddy git reset --hard origin/main
+sudo /opt/bambuddy/venv/bin/pip install -r requirements.lock
+cd frontend && sudo npm i
+sudo systemctl start bambuddy
+```
+
+**Windows install**
+
+Download `bambuddy-1.4.1-windows-x64-setup.exe` from this release page (or the unversioned `bambuddy-windows-x64-setup.exe` alias). Existing Windows installs upgrade in place via the in-app Install Update flow.
+
+---
+
+**New**
+
+- **Copies of a 3MF plate in the Slice dialog** (#3865, requested and contributed by @colopisalvatore in #3881) - a **Copies of the plate** count repeats every object on the plate and slices with auto-arrange. Painting, modifiers and per-object settings come with each copy. When the copies don't fit on the bed, the slice fails and says to try fewer. The API takes it as `copies` (1 to 100).
+- **Per-object rotation and placement before slicing** (#3971, requested and contributed by @ttoino in #3978) - **Orientation & placement** in the Slice dialog rotates a single object or moves it by an exact offset in millimetres. It only changes that slice, never the source file.
+- **"Slice all plates" can save one file per plate** (#2818, requested by @zevulos, contributed by @Keybored02 in #3542) - the new **One file per plate** option slices each plate on its own and saves it as "Project - plate 2". Empty plates are skipped. If one plate fails, the plates before it are kept. The API has it as `one_file_per_plate`.
+- **Stock by colour on the Inventory page** (#3284, requested by @HarryCoff2) - **By colour** on the By Material card lists what is left per material, subtype and colour, for example "PLA Matte, Black: 1.0 kg". It works with Spoolman too.
+- **Czech** (#3988, requested by @Losminek, proofread in #3996) - choose **Čeština** in **Settings > General > Language**.
+- **A Print Paused notification** (#2986, requested by @apizz) - a pause from the file or the Pause button sends it, with Bambu's text and a camera snapshot. Off by default. See **Before you update**.
+- **Keep timelapses on the printer after archiving** (#2842, requested by @endlessben) - see **Before you update**.
+- **Spool labels for DYMO LabelWriter** (#4032, requested by @nvdmedianl) - DYMO 11352 (54 x 25 mm) and DYMO 99012 / 99013 (89 x 36 mm).
+- **4 x 6 inch thermal labels as a custom sheet page** (#4069, requested by @sibrown911-lgtm) - the custom sheet form offers a **4 x 6 in** page, which prints without scaling.
+- **Open a MakerWorld link in Bambuddy** (#3517, requested by @lukeman11) - a link to `/model-sources?url=<MakerWorld link>` opens the model, ready to import or print. On Android, **Share > Bambuddy** from MakerWorld does it in one step (needs HTTPS). On iPhone, an iOS Shortcut can do it; the wiki shows how.
+- **SpoolBuddy shows whether it is still searching for a tag** (#4045, requested and contributed by @fk3d-eu in #4049) - the spool icon has a green ring when ready and a blue one while searching. After 4 seconds it turns orange and asks you to turn the spool slowly.
+- **A camera snapshot tool for AI assistants** (#3986, requested and contributed by @tdabasinskas in #3994) - the MCP endpoint has `camera_snapshot`, which returns one camera frame. It needs **View Camera** on the API key.
+- **Print log API and archive export: queue job, filament colour and who started each print** (#3342, requested by @JmanB52D and @seh-len) - the print log and archive runs now return `queue_item_id`. The archive export has three new columns: Filament Colour, Started By and Queue Item ID.
+- **Check which MakerWorld models are already in the library** (#3493, requested and contributed by @iammenasco in #3527) - `POST /api/v1/makerworld/library-status` takes up to 200 model IDs and answers from the library alone, without calling MakerWorld.
+
+**Fixes**
+
+**Queue, printing and printers:**
+
+- A job started by a smart-plug power-on waited as "Needs <filament>" with that filament loaded (#4079, reported by @sauer-m). Bambuddy now waits until the AMS reports its slots.
+- A P3C job started before its filament was loaded, and the printer then stopped it (#4051, reported by @sibrown911-lgtm). It now waits until the filament is in.
+- The queue kept sending jobs to a printer without its SD card (#3993, reported by @balin77). See **Before you update**.
+- A job the printer refused during setup could stay "printing" or be sent again (#3886, reported and contributed by @pegoto in #3942). It now fails at once with the printer's reason.
+- Queue API jobs ignored the defaults under **Settings > Print Queue** (#4086). See **Before you update**.
+- A printer waiting for plate confirmation was switched back on for its queue (#3345, reported by @LewisSpring). It now stays off until the plate is confirmed.
+- Re-queue on a job in History dropped its filament overrides, printer and options (#4018, reported by @balin77). It now copies the whole job.
+- Editing a queued job moved its billing to the editor's own cost center (#4026, reported and contributed by @paulleonartcalvo in #4035).
+- "Only if the previous print succeeded" hid the other printers' waits, read "Busy" for a failed printer waiting for its plate, and Start woke a failed printer (#3965, #4021, reported by @balin77).
+- **Loaded filament first**: a job waiting for a short spool read only "Busy", and an empty plate changer or a busy pinned printer hid what was missing (#3964, #4020, reported by @balin77).
+- **Print anyway** could print without a filament nobody was asked about, and kept an unchecked mapping on a printer that reports no trays (#3966, #4022, reported by @balin77).
+- A forced colour loaded only on a printer without its SD card read as missing (#4039, reported by @balin77).
+- A forced colour turned away a spool of another brand (#4036, reported by @davidc). **Print anyway** then sent no AMS mapping.
+- To do list: a staged job's filament entry now follows the printer, a job whose file is in the trash says so, and Escape, double clicks, toasts and the phone sheet work as they should (#3968, reported by @balin77).
+- Setting the nozzle temperature did nothing on an H3C (#3962, reported by @Simon-CR).
+- The kill switch never stopped a print restarted from the printer's print history (#3957, reported by @Mounting9612).
+- After a restart mid-print, Skip Objects showed nothing skipped although the printer still skipped (#3980, reported by @balin77).
+- The printer card's More menu could open off the page, so an offline printer could not be edited (#4025, reported by @rbsamoht).
+- The timelapse scan opened a connection per folder every 30 s, which hung the X2D's file service (#4008, reported by @sokogen).
+
+**Slicing and previews:**
+
+- An H3C refused TPU 2.85 mm sliced in Bambuddy (#3987, reported by @seh-len). Bambuddy now slices for the printer's hotend rack. Needs the updated Bambu Studio sidecar image.
+- H2C: a one-colour slice printed from the left nozzle even when the filament was loaded on the right (#4074, reported by @paperflight).
+- A slice shown as "Auto: Left" put a filament on the right nozzle (#4054, reported by @TheUltimateC0der).
+- A file prepared for another printer lost its process quality, for example 0.16 mm became 0.20 mm (#4085, reported by @seh-len). The same process is now picked for the selected printer.
+- Sliced files always showed a green preview (#4065, reported by @ARGACE). A one-filament plate is now drawn in its colour. An archive without a source file now says it can't be sliced, instead of failing with "empty".
+- Opening a 3D preview crashed the page when the browser could not start WebGL (#3998, reported by @macwhiz). It now shows a message.
+
+**AMS, inventory, Spoolman and SpoolBuddy:**
+
+- Spool assignments were deleted when the printer stopped reporting an AMS for a while, as an X2D does after power-on (#4040, reported by @b4rRa).
+- Taking the last spool out of the AMS left it showing in its slot (#4048, reported by @paulleonartcalvo).
+- Spoolman: swapping a spool straight for an unknown RFID spool kept the old spool in the slot (#4005, reported by @BraynArts).
+- A new RFID spool could be recorded as used up (#4041, reported by @madmarc2000, first fixed by @Frosbe in #3782).
+- A spool's own preset was not sent again when the printer refused it after a reload (#4037, reported by @cliveflint).
+- Configure AMS Slot sent a PETG-CF preset as PETG, so a job for PETG-CF waited forever (#4006, reported by @TheUltimateC0der). Every hyphenated type was affected.
+- An RFID spool in an H3C's AMS 3H dryer slot was never added to the inventory (#3992, reported by @SuperDodge).
+- The filament card showed GEN for a Bambu Lab spool on the external slot (#4027, reported by @paulleonartcalvo).
+- Drying popover: the pointer cursor showed over the whole card, and an assigned dryer slot could not be fixed from it (#3975, contributed by @paulleonartcalvo in #3977).
+- SpoolBuddy found tags slowly, and not at all after one reader error (#4044, reported and contributed by @fk3d-eu in #4050). Needs the updated daemon.
+
+**Archives, billing and maintenance:**
+
+- One damaged 3MF stopped the G-code fingerprint fill for every archive after it, at every start (#4083, reported and contributed by @colopisalvatore in #4090).
+- An archive whose print file was not found can now be completed by uploading it, with **Attach Print File** (#4024, reported by @vfosterm).
+- PostgreSQL: a print with seven or more colours got no Print Log entry (#3972, reported by @nkamenar).
+- Filament that cost nothing was charged at the default filament price (#4011, reported by @doncaruana).
+- Costs ran over the layer count on archive cards (#3963).
+- Default maintenance tasks are now shown in your language, and renaming one through the API no longer loses its tracking (#4052, reported by @1234205a).
+
+**Bambu Cloud presets:**
+
+- Creating a Bambu Cloud preset failed with "HTTP 422" (#4001, reported by @dermitschi).
+- Saving an edited cloud preset failed after pasting a preset file (#4001).
+- New Preset lost its base preset, or the imported values, when a preset file was imported (#4001).
+
+**Virtual printers:**
+
+- The setup check showed all green while the slicer refused the certificate (#4030, reported by @JohnMacOB). Refused connections are now recorded and shown.
+- Proxy mode: a slicer's MQTT stream could break when a read ended one byte into a packet (#4012, reported by @BurntOutHylian).
+
+**Users, settings and interface:**
+
+- SSO autologin: a sign-in can now outlast the tab or home-screen app (#4082, reported by @bjschafer). Turn on **Keep autologin sign-ins** on the provider. Off by default.
+- The login password had no show/hide button (#4003, reported by @balin77).
+- Password managers filled settings with the Bambuddy login (#3991, reported by @larsony99).
+- In Safari, a closed camera view kept the camera stream running until the tab was closed (#4002, reported by @kzaoaai).
+- The live view could stay blank when opened while a camera picture was being taken (#4063, reported by @bucketphobia).
+- Counts showed in English in Polish, Russian and Ukrainian.
+- Japanese and Portuguese translation errors (#4010, contributed by @syunyo in #4016).
+- Startup took two seconds longer with the MQTT relay on.
+
+**Security**
+
+- **PapaParse 5.7.2 and es-toolkit 1.54.0** - a crafted CSV could freeze the File Manager's spreadsheet preview. The es-toolkit advisory is in a function Bambuddy does not use.
+- **Vite 8.1.7** - affects only the development server; installs are not affected.
+- **semver 6.3.2 and 7.8.6** - development tools only; nothing ships with Bambuddy.
+- **parse5 8.1.1** - the frontend test environment only; nothing ships with Bambuddy.
+
+**Merged community PRs in this release**
+
+- #3527 by @iammenasco - check which MakerWorld models are in the library.
+- #3542 by @Keybored02 - one file per plate for Slice all plates.
+- #3881 by @colopisalvatore - copies of a 3MF plate.
+- #3942 by @pegoto - a job refused during setup is caught.
+- #3977 by @paulleonartcalvo - drying popover cursor and dryer slot.
+- #3978 by @ttoino - per-object rotation and placement.
+- #3994 by @tdabasinskas - camera snapshot tool for AI assistants.
+- #3996 by @Losminek - Czech proofreading.
+- #4016 by @syunyo - Japanese translation fixes.
+- #4035 by @paulleonartcalvo - editing a job keeps its cost center.
+- #4049 by @fk3d-eu - SpoolBuddy shows the tag search.
+- #4050 by @fk3d-eu - faster SpoolBuddy tag search.
+- #4090 by @colopisalvatore - a damaged 3MF no longer stops the fingerprint fill.
+
+**Thanks**
+
+To everyone who requested, reported, captured logs, or contributed: @1234205a, @apizz, @ARGACE, @b4rRa, @balin77, @bjschafer, @BraynArts, @bucketphobia, @BurntOutHylian, @cliveflint, @colopisalvatore, @davidc, @dermitschi, @doncaruana, @endlessben, @fk3d-eu, @Frosbe, @HarryCoff2, @iammenasco, @JmanB52D, @JohnMacOB, @Keybored02, @kzaoaai, @larsony99, @LewisSpring, @Losminek, @lukeman11, @macwhiz, @madmarc2000, @Mounting9612, @nkamenar, @nvdmedianl, @paperflight, @paulleonartcalvo, @pegoto, @rbsamoht, @sauer-m, @seh-len, @sibrown911-lgtm, @Simon-CR, @sokogen, @SuperDodge, @syunyo, @tdabasinskas, @TheUltimateC0der, @ttoino, @vfosterm, @zevulos.
+
+---
+**Sponsors**
+
+Bambuddy is sustainable thanks to people who put their money where their use is. If this release saved you time or kept your farm running, the project runs on recurring contributions - there's no paid tier, no telemetry, no upsell, just sustainable maintenance.
+
+- GitHub Sponsors (recurring, 5 tiers from $5/mo to $300/mo) - https://github.com/sponsors/maziggy
+- Ko-fi (one-time or recurring) - https://ko-fi.com/maziggy
+
 ## 1.4.0
 
 **Bambuddy 1.4.0**
